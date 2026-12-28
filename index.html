@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="손끝" />
+  <meta name="theme-color" content="#FAF8F5" />
+  <title>손끝 (Sonkkeut) - 아이패드 한글 손글씨 &amp; 필사</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            hanji: '#FAF8F5',
+            hanjiDark: '#F2EDE4',
+            ink: '#262523',
+            inkMuted: '#6E6A63',
+            celadon: '#4A6B62',
+            celadonDark: '#39544D',
+            celadonLight: '#E7F0EC',
+            borderWarm: '#E6E1D8',
+            stamp: '#C84B31'
+          }
+        }
+      }
+    };
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gamja+Flower&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Hi+Melody&family=Nanum+Brush+Script&family=Nanum+Pen+Script&family=Noto+Serif+KR:wght@400;600&display=swap" rel="stylesheet" />
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #FAF8F5;
+      color: #262523;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+      overscroll-behavior: none;
+    }
+    .paper-bg {
+      background-color: #FCFBF8;
+      background-image: radial-gradient(rgba(74, 107, 98, 0.04) 1px, transparent 0);
+      background-size: 22px 22px;
+    }
+    .font-notoserif { font-family: "Noto Serif KR", "Gowun Batang", serif; }
+    .font-batang { font-family: "Gowun Batang", serif; }
+    .font-dodum { font-family: "Gowun Dodum", sans-serif; }
+    .font-pen { font-family: "Nanum Pen Script", cursive; }
+    .font-gaegu { font-family: "Gaegu", cursive; }
+    .font-gamja { font-family: "Gamja Flower", cursive; }
+    .font-melody { font-family: "Hi Melody", cursive; }
+    .font-brush { font-family: "Nanum Brush Script", cursive; }
+
+    #drawCanvas, #guideCanvas {
+      touch-action: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+    .ring-anim {
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+      transition: stroke-dashoffset 0.35s ease;
+    }
+  </style>
+</head>
+<body class="overflow-hidden select-none">
+
+  <!-- HOME VIEW -->
+  <div id="homeView" class="h-full w-full flex overflow-hidden">
+    <aside class="w-60 lg:w-64 shrink-0 bg-[#F3EFE8] border-r border-borderWarm flex flex-col justify-between p-4">
+      <div class="space-y-4">
+        <div class="flex items-center gap-2.5 px-1">
+          <div class="w-9 h-9 rounded-xl bg-celadon text-white flex items-center justify-center font-batang font-bold text-base shadow-sm">손</div>
+          <div>
+            <h1 class="text-lg font-bold leading-tight font-batang">손끝</h1>
+            <p class="text-[11px] text-inkMuted">한글 글씨체 &amp; 필사</p>
+          </div>
+        </div>
+
+        <nav class="space-y-1">
+          <button data-nav="home" onclick="switchNav('home')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-celadon text-white">홈 · 오늘의 격언</button>
+          <button data-nav="manage" onclick="switchNav('manage')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium text-inkMuted hover:bg-[#EAE4DA]">연습 관리 · 잔디</button>
+          <button data-nav="quotes" onclick="switchNav('quotes')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium text-inkMuted hover:bg-[#EAE4DA]">격언 12선</button>
+          <button data-nav="fonts" onclick="switchNav('fonts')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium text-inkMuted hover:bg-[#EAE4DA]">글씨체 8종</button>
+        </nav>
+      </div>
+
+      <div class="space-y-2.5 pt-3 border-t border-borderWarm">
+        <div class="bg-white rounded-xl p-3 border border-borderWarm">
+          <div class="flex items-center justify-between text-[11px] text-inkMuted">
+            <span>오늘 목표</span>
+            <button onclick="openGoalModal()" class="text-celadon font-bold hover:underline">설정</button>
+          </div>
+          <p id="sideGoalSummary" class="text-xs font-bold text-ink mt-1">10분 · 3회 완주</p>
+        </div>
+
+        <button onclick="toggleLeftHand()" class="w-full flex items-center justify-between bg-white px-3 py-2.5 rounded-xl border border-borderWarm text-xs font-semibold">
+          <span>왼손잡이 모드</span>
+          <span id="leftHandBadge" class="px-2 py-0.5 rounded-md bg-hanjiDark text-inkMuted text-[11px]">OFF</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="flex-1 h-full overflow-y-auto p-5 lg:p-8">
+      <!-- TAB: HOME -->
+      <section id="view-home" class="max-w-5xl mx-auto space-y-5">
+        <div class="bg-white rounded-2xl border border-borderWarm p-5 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-celadon">TODAY</span>
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">🔥 연속 <span id="homeStreak">0</span>일</span>
+            </div>
+            <h2 class="text-xl font-bold mt-1">오늘도 손끝으로 글씨의 결을 다듬어 보세요</h2>
+          </div>
+
+          <div class="flex items-center gap-4 bg-hanji px-4 py-2.5 rounded-2xl border border-borderWarm">
+            <div class="flex items-center gap-2">
+              <svg class="w-11 h-11" viewBox="0 0 44 44">
+                <circle cx="22" cy="22" r="17" fill="none" stroke="#E4DDD2" stroke-width="4" />
+                <circle id="homeTimeRing" class="ring-anim" cx="22" cy="22" r="17" fill="none" stroke="#4A6B62" stroke-width="4" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="106.8" />
+              </svg>
+              <div class="text-xs">
+                <p class="text-inkMuted">시간</p>
+                <p id="homeTimeText" class="font-bold tabular-nums">0/10분</p>
+              </div>
+            </div>
+            <div class="w-px h-8 bg-borderWarm"></div>
+            <div class="flex items-center gap-2">
+              <svg class="w-11 h-11" viewBox="0 0 44 44">
+                <circle cx="22" cy="22" r="17" fill="none" stroke="#E4DDD2" stroke-width="4" />
+                <circle id="homeCountRing" class="ring-anim" cx="22" cy="22" r="17" fill="none" stroke="#C84B31" stroke-width="4" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="106.8" />
+              </svg>
+              <div class="text-xs">
+                <p class="text-inkMuted">완주</p>
+                <p id="homeCountText" class="font-bold tabular-nums">0/3회</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="paper-bg rounded-3xl border border-borderWarm p-6 lg:p-7 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-3 py-1 rounded-full bg-celadon text-white text-xs font-bold">오늘의 격언</span>
+              <span id="heroCatLabel" class="px-2.5 py-1 rounded-full bg-white border border-borderWarm text-xs text-inkMuted font-semibold">인생·지혜</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="pickRandomQuote()" class="px-3.5 py-1.5 rounded-xl bg-white border border-borderWarm text-xs font-bold text-celadon hover:bg-celadonLight">다른 격언 뽑기</button>
+              <button onclick="openCreateNoteModal()" class="px-3.5 py-1.5 rounded-xl bg-white border border-borderWarm text-xs font-bold text-ink hover:bg-hanjiDark">+ 새 손끝 노트 만들기</button>
+            </div>
+          </div>
+
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-5">
+            <div class="space-y-1.5 max-w-2xl">
+              <p id="heroQuoteText" class="text-2xl lg:text-3xl text-ink leading-snug font-batang break-keep">“멈추지 않는 한 얼마나 천천히 가는지는 중요하지 않다.”</p>
+              <p id="heroQuoteAuthor" class="text-sm text-inkMuted font-medium">— 공자</p>
+            </div>
+            <button onclick="startHeroQuotePractice()" class="shrink-0 px-6 py-3.5 rounded-2xl bg-celadon hover:bg-celadonDark text-white text-sm font-bold shadow-sm">
+              바로 필사하기 ▶
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl border border-borderWarm p-4 space-y-2">
+            <div class="flex justify-between text-xs font-bold">
+              <span class="text-celadon">격언 12선 완주율</span>
+              <span id="dashQuotePct" class="tabular-nums">0%</span>
+            </div>
+            <div class="h-2 rounded-full bg-hanjiDark overflow-hidden">
+              <div id="dashQuoteBar" class="h-full bg-celadon rounded-full" style="width:0%"></div>
+            </div>
+            <p id="dashQuoteSub" class="text-[11px] text-inkMuted">0 / 12선 완료</p>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-borderWarm p-4 space-y-2">
+            <div class="flex justify-between text-xs font-bold">
+              <span class="text-celadon">기초 코스 진도율</span>
+              <span id="dashCoursePct" class="tabular-nums">0%</span>
+            </div>
+            <div class="h-2 rounded-full bg-hanjiDark overflow-hidden">
+              <div id="dashCourseBar" class="h-full bg-celadon rounded-full" style="width:0%"></div>
+            </div>
+            <p id="dashCourseSub" class="text-[11px] text-inkMuted">0 / 3단계 완료</p>
+          </div>
+
+          <button onclick="switchNav('manage')" class="text-left bg-white hover:bg-[#FCFBF8] rounded-2xl border border-borderWarm hover:border-celadon p-4 flex flex-col justify-between">
+            <span class="text-xs font-bold text-stamp">Before &amp; After 비교</span>
+            <p class="text-xs font-semibold text-ink mt-1">첫날 기준 글씨와 최근 필사를 나란히 비교하기 →</p>
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          <h3 class="text-sm font-bold text-ink">내 손끝 노트</h3>
+          <div id="homeNotesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+      </section>
+
+      <!-- TAB: MANAGE -->
+      <section id="view-manage" class="hidden max-w-5xl mx-auto space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold">연습 관리 · 잔디 캘린더 &amp; 성장 비교</h2>
+            <p class="text-xs text-inkMuted">일일 목표, 월간 청자색 잔디, 완주 진도율, Before &amp; After 비교를 관리합니다.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="openGoalModal()" class="px-3.5 py-2 rounded-xl bg-white border border-borderWarm text-xs font-bold">일일 목표 설정</button>
+            <button onclick="startBaselinePractice()" class="px-3.5 py-2 rounded-xl bg-celadon text-white text-xs font-bold">기준 글씨 측정</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-borderWarm p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 id="calMonthTitle" class="text-sm font-bold">2026년 12월</h3>
+              <div class="flex gap-1.5">
+                <button onclick="shiftMonth(-1)" class="px-2.5 py-1 rounded-lg bg-hanji border border-borderWarm text-xs font-bold">◀</button>
+                <button onclick="shiftMonth(1)" class="px-2.5 py-1 rounded-lg bg-hanji border border-borderWarm text-xs font-bold">▶</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-inkMuted">
+              <span class="text-stamp">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="text-celadon">토</span>
+            </div>
+            <div id="calGrid" class="grid grid-cols-7 gap-1.5"></div>
+            <div class="flex items-center justify-between text-[11px] text-inkMuted pt-2 border-t border-borderWarm/60">
+              <span>연속 스트릭: <strong id="manageStreak" class="text-ink">0일</strong></span>
+              <div class="flex items-center gap-1">
+                <span>미연습</span>
+                <span class="w-3 h-3 rounded bg-[#F3EFE8] border border-borderWarm inline-block"></span>
+                <span class="w-3 h-3 rounded bg-[#CFE2DA] inline-block"></span>
+                <span class="w-3 h-3 rounded bg-[#7FA79B] inline-block"></span>
+                <span class="w-3 h-3 rounded bg-[#3B5B52] inline-block"></span>
+                <span>달성</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-borderWarm p-5 space-y-3">
+            <div class="flex items-center justify-between border-b border-borderWarm pb-2.5">
+              <h4 id="dayDetailTitle" class="text-sm font-bold">선택 일자 기록</h4>
+              <span id="dayDetailStats" class="text-xs font-bold text-celadon tabular-nums">0분 · 0회</span>
+            </div>
+            <div id="dayDetailList" class="space-y-2 max-h-64 overflow-y-auto text-xs"></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-borderWarm p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold">Before &amp; After 글씨 비교</h3>
+              <p class="text-xs text-inkMuted">초기 기준 글씨와 저장된 필사 기록을 나란히 비교합니다.</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <select id="baBeforeSelect" onchange="renderBeforeAfter()" class="bg-hanji border border-borderWarm rounded-xl px-3 py-1.5 font-semibold"></select>
+              <span class="font-bold text-inkMuted">vs</span>
+              <select id="baAfterSelect" onchange="renderBeforeAfter()" class="bg-hanji border border-borderWarm rounded-xl px-3 py-1.5 font-semibold"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="rounded-2xl border border-borderWarm bg-hanji p-3 space-y-2">
+              <div class="flex justify-between text-xs font-bold text-inkMuted">
+                <span>BEFORE</span>
+                <span id="baBeforeLabel">기준 글씨</span>
+              </div>
+              <img id="baBeforeImg" src="" alt="Before" class="w-full aspect-[16/10] object-contain bg-white rounded-xl border border-borderWarm" />
+            </div>
+            <div class="rounded-2xl border-2 border-celadon bg-hanji p-3 space-y-2">
+              <div class="flex justify-between text-xs font-bold text-celadon">
+                <span>AFTER</span>
+                <span id="baAfterLabel">최근 기록</span>
+              </div>
+              <img id="baAfterImg" src="" alt="After" class="w-full aspect-[16/10] object-contain bg-white rounded-xl border border-borderWarm" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: QUOTES -->
+      <section id="view-quotes" class="hidden max-w-5xl mx-auto space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-xl font-bold">유명 격언 12선</h2>
+          <div id="quoteCatFilters" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div id="quotesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- TAB: FONTS -->
+      <section id="view-fonts" class="hidden max-w-5xl mx-auto space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-xl font-bold">한글 글씨체 8종</h2>
+          <input id="fontSampleInput" oninput="renderFontsGrid()" value="손끝에서 피어나는 바른 글씨" class="bg-white border border-borderWarm rounded-xl px-3.5 py-2 text-sm w-72" />
+        </div>
+        <div id="fontsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- PRACTICE VIEW -->
+  <div id="practiceView" class="hidden h-full w-full flex-col bg-[#EFEAE0]">
+    <header class="h-14 bg-hanji border-b border-borderWarm px-4 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button onclick="exitPractice()" class="px-3 py-1.5 rounded-xl bg-white border border-borderWarm text-xs font-bold">◀ 나가기</button>
+        <span id="practiceTitle" class="text-sm font-bold truncate">격언 필사</span>
+        <select id="practiceFontSelect" onchange="changePracticeFont(this.value)" class="bg-white border border-borderWarm rounded-xl px-2.5 py-1.5 text-xs font-bold"></select>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="bg-white border border-borderWarm rounded-xl px-3 py-1 text-xs font-bold tabular-nums flex items-center gap-2">
+          <span class="text-celadon">타이머</span>
+          <span id="practiceTimer">00:00</span>
+          <button onclick="toggleTimerPause()" id="timerPauseBtn" class="text-inkMuted hover:text-ink">❚❚</button>
+        </div>
+        <button onclick="changePage(-1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-borderWarm text-xs font-bold">◀</button>
+        <span id="pageText" class="text-xs font-bold tabular-nums">1/1</span>
+        <button onclick="changePage(1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-borderWarm text-xs font-bold">▶</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="onlyMineBtn" onclick="toggleOnlyMine()" class="px-3 py-1.5 rounded-xl bg-white border border-borderWarm text-xs font-bold">내 글씨만 보기</button>
+        <button onclick="completePractice()" class="px-4 py-1.5 rounded-xl bg-celadon hover:bg-celadonDark text-white text-xs font-bold">완료 ✓</button>
+      </div>
+    </header>
+
+    <div id="practiceBody" class="flex-1 flex items-center justify-center gap-3 p-3 lg:p-5 overflow-hidden">
+      <aside id="penToolbar" class="bg-hanji border border-borderWarm rounded-2xl p-2 flex flex-col items-center gap-1.5 shadow-sm shrink-0">
+        <button data-tool="pencil" onclick="setTool('pencil')" class="tool-btn w-12 h-11 rounded-xl text-xs font-bold text-inkMuted hover:bg-hanjiDark">연필</button>
+        <button data-tool="fountain" onclick="setTool('fountain')" class="tool-btn w-12 h-11 rounded-xl text-xs font-bold bg-celadon text-white">만년필</button>
+        <button data-tool="eraser" onclick="setTool('eraser')" class="tool-btn w-12 h-11 rounded-xl text-xs font-bold text-inkMuted hover:bg-hanjiDark">지우개</button>
+        <div class="w-7 h-px bg-borderWarm my-0.5"></div>
+        <button onclick="undoStroke()" class="w-12 h-9 rounded-xl bg-white border border-borderWarm text-xs font-bold">Undo</button>
+        <button onclick="clearPage()" class="w-12 h-9 rounded-xl bg-white border border-borderWarm text-xs font-bold text-stamp">지우기</button>
+        <div class="w-7 h-px bg-borderWarm my-0.5"></div>
+        <div class="w-12 px-1 py-1.5 bg-white border border-borderWarm rounded-xl flex flex-col items-center">
+          <span class="text-[10px] text-inkMuted">교본</span>
+          <input id="opacityRange" type="range" min="0" max="80" value="35" oninput="setGuideOpacity(this.value)" class="w-10 accent-[#4A6B62]" />
+        </div>
+        <button id="asmrBtn" onclick="toggleAsmr()" class="w-12 h-10 rounded-xl bg-celadonLight text-celadon text-[11px] font-bold">ASMR ON</button>
+        <label class="w-12 py-1.5 px-1 rounded-xl bg-white border border-borderWarm text-[10px] font-bold text-inkMuted flex flex-col items-center gap-0.5 cursor-pointer" title="PC 마우스 테스트용">
+          <input id="allowMouseCheckbox" type="checkbox" onchange="state.allowMouse = this.checked; updatePalmBadge();" class="accent-[#4A6B62]" />
+          <span>마우스</span>
+        </label>
+      </aside>
+
+      <div class="flex-1 h-full max-w-5xl paper-bg rounded-2xl border border-[#DDD5C7] shadow-md flex flex-col overflow-hidden">
+        <div class="px-5 py-2 border-b border-borderWarm/70 bg-hanji/70 flex items-center justify-between gap-2 text-xs text-inkMuted">
+          <span id="practiceQuoteBanner" class="truncate"></span>
+          <span id="palmRejectBadge" class="shrink-0 px-2 py-0.5 rounded-full bg-celadonLight text-celadon font-bold">펜 전용 (손바닥 차단)</span>
+        </div>
+        <div id="canvasBox" class="relative flex-1 w-full">
+          <canvas id="guideCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+          <canvas id="drawCanvas" class="absolute inset-0 w-full h-full cursor-crosshair"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+  <div id="goalModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-hanji border border-borderWarm rounded-2xl max-w-sm w-full p-5 space-y-4">
+      <h3 class="text-base font-bold">일일 연습 목표 설정</h3>
+      <div class="space-y-2 text-xs">
+        <label class="font-bold block">목표 시간 (분)</label>
+        <div class="grid grid-cols-4 gap-2">
+          <button onclick="pickGoalMin(5)" class="gmin py-2 rounded-xl border font-bold">5분</button>
+          <button onclick="pickGoalMin(10)" class="gmin py-2 rounded-xl border font-bold">10분</button>
+          <button onclick="pickGoalMin(15)" class="gmin py-2 rounded-xl border font-bold">15분</button>
+          <button onclick="pickGoalMin(20)" class="gmin py-2 rounded-xl border font-bold">20분</button>
+        </div>
+      </div>
+      <div class="space-y-2 text-xs">
+        <label class="font-bold block">목표 완주 횟수</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="pickGoalCnt(1)" class="gcnt py-2 rounded-xl border font-bold">1회</button>
+          <button onclick="pickGoalCnt(3)" class="gcnt py-2 rounded-xl border font-bold">3회</button>
+          <button onclick="pickGoalCnt(5)" class="gcnt py-2 rounded-xl border font-bold">5회</button>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeGoalModal()" class="px-4 py-2 rounded-xl bg-white border border-borderWarm text-xs font-bold">취소</button>
+        <button onclick="saveGoalModal()" class="px-4 py-2 rounded-xl bg-celadon text-white text-xs font-bold">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="noteModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-hanji border border-borderWarm rounded-2xl max-w-md w-full p-5 space-y-3.5">
+      <h3 class="text-base font-bold">새 손끝 노트 만들기</h3>
+      <input id="newNoteTitle" placeholder="노트 제목 (예: 아침 격언)" class="w-full px-3.5 py-2 rounded-xl bg-white border border-borderWarm text-sm" />
+      <textarea id="newNoteText" rows="3" placeholder="연습할 격언이나 문장을 입력하세요" class="w-full px-3.5 py-2 rounded-xl bg-white border border-borderWarm text-sm"></textarea>
+      <select id="newNoteFont" class="w-full px-3 py-2 rounded-xl bg-white border border-borderWarm text-xs font-bold"></select>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeNoteModal()" class="px-4 py-2 rounded-xl bg-white border border-borderWarm text-xs font-bold">취소</button>
+        <button onclick="createNoteAndStart()" class="px-4 py-2 rounded-xl bg-celadon text-white text-xs font-bold">생성 후 필사</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="completeModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+    <div class="bg-hanji border border-borderWarm rounded-2xl max-w-lg w-full p-5 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 id="completeTitle" class="text-base font-bold">필사 완료 · 낙관 저장</h3>
+        <button onclick="closeCompleteModal()" class="text-xs font-bold text-inkMuted">닫기</button>
+      </div>
+      <img id="completePreview" src="" alt="완성 작품" class="w-full aspect-[16/10] object-contain bg-white rounded-xl border border-borderWarm" />
+      <div class="flex justify-end gap-2">
+        <button onclick="downloadCompletePng()" class="px-4 py-2 rounded-xl bg-white border border-borderWarm text-xs font-bold text-celadon">PNG 다운로드</button>
+        <button onclick="goManageAfterComplete()" class="px-4 py-2 rounded-xl bg-celadon text-white text-xs font-bold">연습 관리 보기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity bg-ink text-white text-xs font-semibold px-4 py-2 rounded-full"></div>
+
+  <script>
+    const STORAGE_KEY = 'sonkkeut_light_v1';
+    const BASELINE_TEXT = '손끝에서 피어나는 바른 글씨';
+
+    const FONTS = [
+      { id: 'notoserif', name: '노토 세리프', cssClass: 'font-notoserif', family: '"Noto Serif KR", serif', scale: 0.60 },
+      { id: 'batang', name: '고운바탕', cssClass: 'font-batang', family: '"Gowun Batang", serif', scale: 0.64 },
+      { id: 'dodum', name: '고운돋움', cssClass: 'font-dodum', family: '"Gowun Dodum", sans-serif', scale: 0.62 },
+      { id: 'pen', name: '나눔펜', cssClass: 'font-pen', family: '"Nanum Pen Script", cursive', scale: 0.78 },
+      { id: 'gaegu', name: '개구쟁이', cssClass: 'font-gaegu', family: '"Gaegu", cursive', scale: 0.72 },
+      { id: 'gamja', name: '감자꽃', cssClass: 'font-gamja', family: '"Gamja Flower", cursive', scale: 0.72 },
+      { id: 'melody', name: '하이멜로디', cssClass: 'font-melody', family: '"Hi Melody", cursive', scale: 0.74 },
+      { id: 'brush', name: '나눔붓', cssClass: 'font-brush', family: '"Nanum Brush Script", cursive', scale: 0.80 }
+    ];
+    const FONT_BY_ID = Object.fromEntries(FONTS.map(f => [f.id, f]));
+
+    const QUOTES = [
+      { id: 'q1', cat: '인생·지혜', text: '멈추지 않는 한 얼마나 천천히 가는지는 중요하지 않다.', author: '공자' },
+      { id: 'q2', cat: '인생·지혜', text: '운이란 준비가 기회를 만났을 때 생기는 것이다.', author: '세네카' },
+      { id: 'q3', cat: '인생·지혜', text: '탁월함은 행동이 아니라 습관이다.', author: '아리스토텔레스' },
+      { id: 'q4', cat: '도전·성장', text: '성공이란 열정을 잃지 않고 실패에서 실패로 걸어가는 것이다.', author: '윈스턴 처칠' },
+      { id: 'q5', cat: '도전·성장', text: '미래를 예측하는 가장 좋은 방법은 창조하는 것이다.', author: '피터 드러커' },
+      { id: 'q6', cat: '도전·성장', text: '무슨 생각을 해, 그냥 하는 거지.', author: '김연아' },
+      { id: 'q7', cat: '문학·위로', text: '죽는 날까지 하늘을 우러러 한 점 부끄럼이 없기를.', author: '윤동주' },
+      { id: 'q8', cat: '문학·위로', text: '가장 중요한 것은 눈에 보이지 않아.', author: '생텍쥐페리' },
+      { id: 'q9', cat: '문학·위로', text: '자세히 보아야 예쁘다. 오래 보아야 사랑스럽다.', author: '나태주' },
+      { id: 'q10', cat: '짧은 격언', text: '뜻이 있는 곳에 길이 있다.', author: '속담' },
+      { id: 'q11', cat: '짧은 격언', text: '작은 물방울이 모여 바위를 뚫는다.', author: '수적천석' },
+      { id: 'q12', cat: '짧은 격언', text: '오늘 할 수 있는 일을 내일로 미루지 마라.', author: '벤저민 프랭클린' }
+    ];
+
+    function dateKey(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function makeSeedImg(phrase, label, wobbly) {
+      const cv = document.createElement('canvas');
+      cv.width = 800; cv.height = 500;
+      const c = cv.getContext('2d');
+      c.fillStyle = '#FAF8F5'; c.fillRect(0, 0, 800, 500);
+      c.strokeStyle = '#DFD6C7'; c.lineWidth = 2; c.strokeRect(20, 20, 760, 460);
+      c.fillStyle = '#4A6B62'; c.font = 'bold 16px sans-serif'; c.fillText(label, 46, 60);
+      const chars = Array.from(phrase);
+      const step = 700 / Math.max(chars.length, 1);
+      chars.forEach((ch, i) => {
+        if (ch === ' ') return;
+        c.save();
+        const dy = wobbly ? Math.sin(i * 1.7) * 14 : 0;
+        const rot = wobbly ? Math.cos(i * 1.3) * 0.1 : 0;
+        c.translate(50 + i * step + step * 0.5, 255 + dy);
+        c.rotate(rot);
+        c.font = wobbly ? '36px "Gaegu", cursive' : '38px "Gowun Batang", serif';
+        c.fillStyle = '#262523'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(ch, 0, 0);
+        c.restore();
+      });
+      c.strokeStyle = '#C84B31'; c.lineWidth = 2; c.strokeRect(696, 396, 44, 44);
+      c.fillStyle = '#C84B31'; c.font = 'bold 15px "Gowun Batang", serif'; c.textAlign = 'center'; c.fillText('손끝', 718, 423);
+      return cv.toDataURL('image/png');
+    }
+
+    const state = {
+      nav: 'home',
+      leftHand: false,
+      allowMouse: false,
+      heroIdx: 0,
+      quoteCat: '전체',
+      goalMin: 10,
+      goalCnt: 3,
+      tempMin: 10,
+      tempCnt: 3,
+      logs: {},
+      completedQuotes: [],
+      baseline: null,
+      records: [],
+      notes: [
+        { id: 'n1', title: '아침 철학 노트', text: '멈추지 않는 한 천천히 가도 좋다', font: 'batang' },
+        { id: 'n2', title: '도전 한 줄', text: '성공은 열정을 잃지 않는 것', font: 'dodum' },
+        { id: 'n3', title: '시 감성 필사', text: '자세히 보아야 예쁘다', font: 'pen' }
+      ],
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth(),
+      selectedDay: dateKey(0),
+      practice: {
+        type: 'quote', sourceId: 'q1', title: '공자', quote: QUOTES[0].text,
+        font: 'batang', pages: [], page: 0, strokes: {},
+        tool: 'fountain', opacity: 0.35, onlyMine: false, asmr: true,
+        sec: 0, paused: false, lastPng: '', rejectedTouches: 0
+      }
+    };
+
+    function safeLoad() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const d = JSON.parse(raw);
+          state.leftHand = !!d.leftHand;
+          state.goalMin = d.goalMin || 10;
+          state.goalCnt = d.goalCnt || 3;
+          state.logs = d.logs || {};
+          state.completedQuotes = Array.isArray(d.completedQuotes) ? d.completedQuotes : [];
+          state.baseline = d.baseline || null;
+          state.records = Array.isArray(d.records) ? d.records : [];
+          if (Array.isArray(d.notes) && d.notes.length) state.notes = d.notes;
+        }
+      } catch (e) {}
+      if (!state.baseline) {
+        state.baseline = { id: 'base', title: '첫날 기준 글씨', date: dateKey(-5), img: makeSeedImg(BASELINE_TEXT, 'BEFORE · 첫날 기준', true) };
+      }
+      if (!state.records.length) {
+        const k = dateKey(-1);
+        state.records.push({ id: 'r1', title: '최근 필사 기록', date: k, img: makeSeedImg(BASELINE_TEXT, 'AFTER · 교정 후', false) });
+        if (!state.logs[k]) state.logs[k] = { sec: 420, cnt: 2, items: ['최근 필사 기록'] };
+      }
+    }
+
+    function safeSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          leftHand: state.leftHand,
+          goalMin: state.goalMin,
+          goalCnt: state.goalCnt,
+          logs: state.logs,
+          completedQuotes: state.completedQuotes,
+          baseline: state.baseline,
+          records: state.records.slice(0, 10),
+          notes: state.notes.slice(0, 30)
+        }));
+      } catch (e) {}
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add('opacity-0'), 2200);
+    }
+
+    function switchNav(tab) {
+      state.nav = tab;
+      ['home', 'manage', 'quotes', 'fonts'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const active = b.dataset.nav === tab;
+        b.className = 'nav-btn w-full text-left px-3.5 py-2.5 rounded-xl text-sm ' +
+          (active ? 'font-semibold bg-celadon text-white' : 'font-medium text-inkMuted hover:bg-[#EAE4DA]');
+      });
+      if (tab === 'manage') renderManage();
+      if (tab === 'quotes') renderQuotes();
+      if (tab === 'fonts') renderFontsGrid();
+    }
+
+    function toggleLeftHand() {
+      state.leftHand = !state.leftHand;
+      document.getElementById('leftHandBadge').textContent = state.leftHand ? 'ON' : 'OFF';
+      document.getElementById('practiceBody').classList.toggle('flex-row-reverse', state.leftHand);
+      safeSave();
+    }
+
+    function getStreak() {
+      let s = 0;
+      for (let i = 0; i < 60; i++) {
+        const k = dateKey(-i);
+        const l = state.logs[k];
+        if (l && (l.sec >= 15 || l.cnt > 0)) s++;
+        else if (i > 0) break;
+      }
+      return s;
+    }
+
+    function refreshStats() {
+      const today = dateKey(0);
+      const log = state.logs[today] || { sec: 0, cnt: 0, items: [] };
+      const timePct = Math.min(100, Math.round((log.sec / (state.goalMin * 60)) * 100));
+      const cntPct = Math.min(100, Math.round((log.cnt / state.goalCnt) * 100));
+      const circ = 106.8;
+      document.getElementById('homeTimeRing').style.strokeDashoffset = circ - (circ * timePct) / 100;
+      document.getElementById('homeCountRing').style.strokeDashoffset = circ - (circ * cntPct) / 100;
+      document.getElementById('homeTimeText').textContent = `${Math.floor(log.sec / 60)}/${state.goalMin}분`;
+      document.getElementById('homeCountText').textContent = `${log.cnt}/${state.goalCnt}회`;
+      document.getElementById('sideGoalSummary').textContent = `${state.goalMin}분 · ${state.goalCnt}회 완주`;
+      const streak = getStreak();
+      document.getElementById('homeStreak').textContent = streak;
+      document.getElementById('manageStreak').textContent = streak + '일';
+
+      const qDone = state.completedQuotes.length;
+      const qPct = Math.round((qDone / QUOTES.length) * 100);
+      document.getElementById('dashQuotePct').textContent = qPct + '%';
+      document.getElementById('dashQuoteBar').style.width = qPct + '%';
+      document.getElementById('dashQuoteSub').textContent = `${qDone} / ${QUOTES.length}선 완료`;
+
+      const courseDone = Math.min(3, state.records.length);
+      const cPct = Math.round((courseDone / 3) * 100);
+      document.getElementById('dashCoursePct').textContent = cPct + '%';
+      document.getElementById('dashCourseBar').style.width = cPct + '%';
+      document.getElementById('dashCourseSub').textContent = `${courseDone} / 3단계 완료`;
+    }
+
+    function renderHero() {
+      const q = QUOTES[state.heroIdx];
+      document.getElementById('heroCatLabel').textContent = q.cat;
+      document.getElementById('heroQuoteText').textContent = `“${q.text}”`;
+      document.getElementById('heroQuoteAuthor').textContent = `— ${q.author}`;
+    }
+
+    function pickRandomQuote() {
+      state.heroIdx = (state.heroIdx + 1 + Math.floor(Math.random() * (QUOTES.length - 1))) % QUOTES.length;
+      renderHero();
+    }
+
+    function startHeroQuotePractice() {
+      const q = QUOTES[state.heroIdx];
+      openPractice({ type: 'quote', sourceId: q.id, title: `${q.author} · ${q.cat}`, quote: q.text, font: 'batang' });
+    }
+
+    function renderHomeNotes() {
+      const grid = document.getElementById('homeNotesGrid');
+      grid.innerHTML = state.notes.map((n, idx) => `
+        <button data-note-idx="${idx}" class="note-card text-left bg-white hover:bg-[#FCFBF8] rounded-2xl border border-borderWarm hover:border-celadon p-4 space-y-2">
+          <div class="flex justify-between text-[11px] text-celadon font-bold"><span>손끝 노트</span><span>${escapeHtml(FONT_BY_ID[n.font]?.name || '')}</span></div>
+          <p class="text-sm font-bold text-ink">${escapeHtml(n.title)}</p>
+          <p class="text-lg text-inkMuted ${FONT_BY_ID[n.font]?.cssClass || ''} truncate">${escapeHtml(n.text)}</p>
+        </button>
+      `).join('');
+      grid.querySelectorAll('.note-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const n = state.notes[Number(btn.dataset.noteIdx)];
+          if (!n) return;
+          openPractice({ type: 'note', sourceId: n.id, title: n.title, quote: n.text, font: n.font });
+        });
+      });
+    }
+
+    function renderQuotes() {
+      const cats = ['전체', '인생·지혜', '도전·성장', '문학·위로', '짧은 격언'];
+      document.getElementById('quoteCatFilters').innerHTML = cats.map(c => `
+        <button data-cat="${escapeHtml(c)}" class="qcat-btn px-3 py-1 rounded-xl text-xs font-bold ${state.quoteCat === c ? 'bg-celadon text-white' : 'bg-white border border-borderWarm text-inkMuted'}">${escapeHtml(c)}</button>
+      `).join('');
+      document.querySelectorAll('.qcat-btn').forEach(b => b.addEventListener('click', () => { state.quoteCat = b.dataset.cat; renderQuotes(); }));
+
+      const list = state.quoteCat === '전체' ? QUOTES : QUOTES.filter(q => q.cat === state.quoteCat);
+      const grid = document.getElementById('quotesGrid');
+      grid.innerHTML = list.map(q => {
+        const done = state.completedQuotes.includes(q.id);
+        return `
+          <div class="bg-white rounded-2xl border ${done ? 'border-celadon' : 'border-borderWarm'} p-4 flex flex-col justify-between gap-3">
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-[11px]"><span class="font-bold text-celadon">${escapeHtml(q.cat)}</span><span class="text-inkMuted">${done ? '✓ 완료' : ''}</span></div>
+              <p class="text-lg font-batang">“${escapeHtml(q.text)}”</p>
+              <p class="text-xs text-inkMuted">— ${escapeHtml(q.author)}</p>
+            </div>
+            <button data-qid="${escapeHtml(q.id)}" class="quote-start-btn self-end px-4 py-1.5 rounded-xl bg-celadon text-white text-xs font-bold">필사하기</button>
+          </div>
+        `;
+      }).join('');
+      grid.querySelectorAll('.quote-start-btn').forEach(b => b.addEventListener('click', () => {
+        const q = QUOTES.find(item => item.id === b.dataset.qid);
+        if (q) openPractice({ type: 'quote', sourceId: q.id, title: q.author, quote: q.text, font: 'batang' });
+      }));
+    }
+
+    function renderFontsGrid() {
+      const sample = document.getElementById('fontSampleInput').value || BASELINE_TEXT;
+      const grid = document.getElementById('fontsGrid');
+      grid.innerHTML = FONTS.map(f => `
+        <div class="bg-white rounded-2xl border border-borderWarm p-4 space-y-2.5">
+          <div class="flex justify-between items-center">
+            <span class="text-sm font-bold">${escapeHtml(f.name)}</span>
+            <button data-fid="${escapeHtml(f.id)}" class="font-start-btn px-3 py-1 rounded-lg bg-celadonLight text-celadon text-xs font-bold">이 서체로 연습</button>
+          </div>
+          <p class="text-2xl ${f.cssClass} paper-bg p-3 rounded-xl border border-borderWarm/70 truncate">${escapeHtml(sample)}</p>
+        </div>
+      `).join('');
+      grid.querySelectorAll('.font-start-btn').forEach(b => b.addEventListener('click', () => {
+        const f = FONT_BY_ID[b.dataset.fid];
+        if (f) openPractice({ type: 'font', sourceId: f.id, title: `${f.name} 연습`, quote: sample, font: f.id });
+      }));
+    }
+
+    function shiftMonth(d) {
+      state.calMonth += d;
+      if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+      if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+      renderManage();
+    }
+
+    function grassLevel(log) {
+      if (!log || (!log.sec && !log.cnt)) return 0;
+      const r = Math.max((log.sec || 0) / (state.goalMin * 60), (log.cnt || 0) / state.goalCnt);
+      if (r >= 1.2) return 3;
+      if (r >= 0.7) return 2;
+      return 1;
+    }
+
+    function renderManage() {
+      document.getElementById('calMonthTitle').textContent = `${state.calYear}년 ${state.calMonth + 1}월`;
+      const first = new Date(state.calYear, state.calMonth, 1).getDay();
+      const days = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+      const colors = ['bg-[#F3EFE8] text-inkMuted', 'bg-[#CFE2DA] text-ink', 'bg-[#7FA79B] text-white', 'bg-[#3B5B52] text-white'];
+      let html = Array(first).fill('<div></div>').join('');
+      for (let d = 1; d <= days; d++) {
+        const k = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const lv = grassLevel(state.logs[k]);
+        const sel = state.selectedDay === k ? 'ring-2 ring-stamp' : '';
+        html += `<button data-day="${k}" class="cal-day-btn h-10 rounded-xl border border-borderWarm/70 text-xs font-bold ${colors[lv]} ${sel}">${d}</button>`;
+      }
+      const calGrid = document.getElementById('calGrid');
+      calGrid.innerHTML = html;
+      calGrid.querySelectorAll('.cal-day-btn').forEach(b => b.addEventListener('click', () => { state.selectedDay = b.dataset.day; renderManage(); }));
+
+      const dLog = state.logs[state.selectedDay] || { sec: 0, cnt: 0, items: [] };
+      document.getElementById('dayDetailTitle').textContent = state.selectedDay;
+      document.getElementById('dayDetailStats').textContent = `${Math.floor((dLog.sec || 0) / 60)}분 · ${dLog.cnt || 0}회`;
+      const dayRecs = state.records.filter(r => r.date === state.selectedDay);
+      document.getElementById('dayDetailList').innerHTML =
+        (dLog.items || []).map(it => `<div class="p-2.5 rounded-xl bg-hanji border border-borderWarm font-semibold">${escapeHtml(it)}</div>`).join('') +
+        dayRecs.map(r => `<img src="${r.img}" alt="기록" class="w-full rounded-xl border border-borderWarm" />`).join('') ||
+        '<p class="text-inkMuted py-6 text-center">기록이 없습니다.</p>';
+
+      const bSel = document.getElementById('baBeforeSelect');
+      const aSel = document.getElementById('baAfterSelect');
+      const opts = [state.baseline, ...state.records].filter(Boolean);
+      bSel.innerHTML = opts.map((o, i) => `<option value="${i}">${escapeHtml(o.date)} · ${escapeHtml(o.title)}</option>`).join('');
+      aSel.innerHTML = opts.map((o, i) => `<option value="${i}" ${i === opts.length - 1 ? 'selected' : ''}>${escapeHtml(o.date)} · ${escapeHtml(o.title)}</option>`).join('');
+      renderBeforeAfter();
+    }
+
+    function renderBeforeAfter() {
+      const opts = [state.baseline, ...state.records].filter(Boolean);
+      const b = opts[Number(document.getElementById('baBeforeSelect').value || 0)] || opts[0];
+      const a = opts[Number(document.getElementById('baAfterSelect').value || 0)] || opts[0];
+      if (!b || !a) return;
+      document.getElementById('baBeforeLabel').textContent = `${b.date} · ${b.title}`;
+      document.getElementById('baAfterLabel').textContent = `${a.date} · ${a.title}`;
+      document.getElementById('baBeforeImg').src = b.img;
+      document.getElementById('baAfterImg').src = a.img;
+    }
+
+    function startBaselinePractice() {
+      openPractice({ type: 'baseline', sourceId: 'base', title: '기준 글씨 측정', quote: BASELINE_TEXT, font: 'batang' });
+    }
+
+    function renderGoalModalButtons() {
+      document.querySelectorAll('.gmin').forEach(b => {
+        const match = Number(b.textContent) === state.tempMin;
+        b.classList.toggle('bg-celadon', match);
+        b.classList.toggle('text-white', match);
+      });
+      document.querySelectorAll('.gcnt').forEach(b => {
+        const match = Number(b.textContent) === state.tempCnt;
+        b.classList.toggle('bg-celadon', match);
+        b.classList.toggle('text-white', match);
+      });
+    }
+    function openGoalModal() {
+      state.tempMin = state.goalMin;
+      state.tempCnt = state.goalCnt;
+      renderGoalModalButtons();
+      document.getElementById('goalModal').classList.remove('hidden');
+    }
+    function pickGoalMin(m) { state.tempMin = m; renderGoalModalButtons(); }
+    function pickGoalCnt(c) { state.tempCnt = c; renderGoalModalButtons(); }
+    function closeGoalModal() { document.getElementById('goalModal').classList.add('hidden'); }
+    function saveGoalModal() { state.goalMin = state.tempMin; state.goalCnt = state.tempCnt; safeSave(); refreshStats(); closeGoalModal(); toast('일일 목표를 저장했습니다.'); }
+
+    function openCreateNoteModal() {
+      document.getElementById('newNoteFont').innerHTML = FONTS.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+      document.getElementById('noteModal').classList.remove('hidden');
+    }
+    function closeNoteModal() { document.getElementById('noteModal').classList.add('hidden'); }
+    function createNoteAndStart() {
+      const title = document.getElementById('newNoteTitle').value.trim() || '새 손끝 노트';
+      const text = document.getElementById('newNoteText').value.trim() || BASELINE_TEXT;
+      const font = document.getElementById('newNoteFont').value;
+      const note = { id: 'n' + Date.now(), title, text, font };
+      state.notes.unshift(note);
+      safeSave(); renderHomeNotes(); closeNoteModal();
+      openPractice({ type: 'note', sourceId: note.id, title, quote: text, font });
+    }
+
+    // =====================================================================
+    // SMOOTH CANVAS + OFFSCREEN CACHE + PALM REJECTION
+    // =====================================================================
+    let guideCtx, drawCtx, cssW = 800, cssH = 420, drawing = false, activeId = null, curStroke = null, timerId = null;
+    let strokeCacheCanvas = null, strokeCacheCtx = null, lastAudioTime = 0;
+    let audioCtx = null, noiseGain = null;
+
+    function ensureStrokeCache() {
+      if (!strokeCacheCanvas) {
+        strokeCacheCanvas = document.createElement('canvas');
+        strokeCacheCtx = strokeCacheCanvas.getContext('2d');
+      }
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(cssW * dpr));
+      const h = Math.max(1, Math.round(cssH * dpr));
+      if (strokeCacheCanvas.width !== w || strokeCacheCanvas.height !== h) {
+        strokeCacheCanvas.width = w;
+        strokeCacheCanvas.height = h;
+      }
+      strokeCacheCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function initAudio() {
+      try {
+        if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        const buf = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.08;
+        const src = audioCtx.createBufferSource(); src.buffer = buf; src.loop = true;
+        const filter = audioCtx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 1400;
+        noiseGain = audioCtx.createGain(); noiseGain.gain.value = 0;
+        src.connect(filter); filter.connect(noiseGain); noiseGain.connect(audioCtx.destination);
+        src.start();
+      } catch (e) {}
+    }
+
+    function muteAudio() {
+      if (noiseGain && audioCtx) {
+        try { noiseGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.02); } catch (e) {}
+      }
+    }
+
+    function pulseScratch(vol) {
+      if (!state.practice.asmr || !audioCtx || !noiseGain) return;
+      const now = performance.now();
+      if (now - lastAudioTime < 45) return;
+      lastAudioTime = now;
+      noiseGain.gain.setTargetAtTime(Math.min(0.16, vol), audioCtx.currentTime, 0.02);
+      clearTimeout(pulseScratch._t);
+      pulseScratch._t = setTimeout(muteAudio, 75);
+    }
+
+    function toggleAsmr() {
+      state.practice.asmr = !state.practice.asmr;
+      if (state.practice.asmr) initAudio();
+      else muteAudio();
+      document.getElementById('asmrBtn').textContent = state.practice.asmr ? 'ASMR ON' : 'ASMR OFF';
+    }
+
+    function cleanChars(str) {
+      const arr = Array.from(str.replace(/[“”"‘’'.,!?·…—]/g, ' ').replace(/\s+/g, ' ').trim());
+      const pages = [];
+      for (let i = 0; i < arr.length; i += 8) pages.push(arr.slice(i, i + 8));
+      return pages.length ? pages : [['손','끝','연','습']];
+    }
+
+    function updatePalmBadge(text) {
+      const badge = document.getElementById('palmRejectBadge');
+      if (text) {
+        badge.textContent = text;
+        return;
+      }
+      badge.textContent = state.allowMouse ? '펜 + 마우스 허용' : '펜 전용 (손바닥 차단)';
+    }
+
+    function openPractice(cfg) {
+      const p = state.practice;
+      p.type = cfg.type; p.sourceId = cfg.sourceId; p.title = cfg.title; p.quote = cfg.quote;
+      p.font = cfg.font || 'batang'; p.pages = cleanChars(cfg.quote); p.page = 0; p.strokes = {};
+      p.onlyMine = false; p.sec = 0; p.paused = false; p.rejectedTouches = 0;
+      drawing = false; activeId = null; curStroke = null;
+
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('practiceView').classList.remove('hidden');
+      document.getElementById('practiceView').classList.add('flex');
+      document.getElementById('practiceBody').classList.toggle('flex-row-reverse', state.leftHand);
+
+      document.getElementById('practiceTitle').textContent = p.title;
+      document.getElementById('practiceQuoteBanner').textContent = `“${p.quote}”`;
+      updatePalmBadge();
+      const sel = document.getElementById('practiceFontSelect');
+      sel.innerHTML = FONTS.map(f => `<option value="${f.id}" ${f.id === p.font ? 'selected' : ''}>${f.name}</option>`).join('');
+      setTool(p.tool || 'fountain');
+      updatePageUI();
+      requestAnimationFrame(() => { resizeCanvases(); startTimer(); });
+    }
+
+    function exitPractice() {
+      stopTimer();
+      muteAudio();
+      drawing = false; activeId = null; curStroke = null;
+      document.getElementById('practiceView').classList.add('hidden');
+      document.getElementById('practiceView').classList.remove('flex');
+      document.getElementById('homeView').classList.remove('hidden');
+      refreshStats(); renderHero();
+    }
+
+    function startTimer() {
+      stopTimer();
+      updateTimerLabel();
+      timerId = setInterval(() => {
+        if (state.practice.paused) return;
+        state.practice.sec++;
+        const k = dateKey(0);
+        if (!state.logs[k]) state.logs[k] = { sec: 0, cnt: 0, items: [] };
+        state.logs[k].sec++;
+        updateTimerLabel();
+        if (state.practice.sec % 10 === 0) safeSave();
+      }, 1000);
+    }
+
+    function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } safeSave(); }
+    function toggleTimerPause() { state.practice.paused = !state.practice.paused; document.getElementById('timerPauseBtn').textContent = state.practice.paused ? '▶' : '❚❚'; }
+    function updateTimerLabel() {
+      const s = state.practice.sec;
+      document.getElementById('practiceTimer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function changePracticeFont(fid) { state.practice.font = fid; drawGuide(); }
+    function changePage(d) {
+      const p = state.practice;
+      const n = p.page + d;
+      if (n < 0 || n >= p.pages.length) return;
+      p.page = n; updatePageUI(); drawGuide(); rebuildStrokeCache(); renderDisplayCanvas();
+    }
+    function updatePageUI() {
+      document.getElementById('pageText').textContent = `${state.practice.page + 1}/${state.practice.pages.length}`;
+    }
+
+    function setTool(t) {
+      state.practice.tool = t;
+      document.querySelectorAll('.tool-btn').forEach(b => {
+        const on = b.dataset.tool === t;
+        b.className = 'tool-btn w-12 h-11 rounded-xl text-xs font-bold ' + (on ? 'bg-celadon text-white' : 'text-inkMuted hover:bg-hanjiDark');
+      });
+    }
+    function setGuideOpacity(v) { state.practice.opacity = Number(v) / 100; drawGuide(); }
+    function toggleOnlyMine() { state.practice.onlyMine = !state.practice.onlyMine; drawGuide(); }
+    function undoStroke() {
+      const list = state.practice.strokes[state.practice.page] || [];
+      list.pop();
+      rebuildStrokeCache();
+      renderDisplayCanvas();
+    }
+    function clearPage() {
+      state.practice.strokes[state.practice.page] = [];
+      rebuildStrokeCache();
+      renderDisplayCanvas();
+    }
+
+    function resizeCanvases() {
+      const box = document.getElementById('canvasBox');
+      const r = box.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cssW = r.width; cssH = r.height;
+      [document.getElementById('guideCanvas'), document.getElementById('drawCanvas')].forEach(cv => {
+        cv.width = Math.round(r.width * dpr);
+        cv.height = Math.round(r.height * dpr);
+        cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+      });
+      guideCtx = document.getElementById('guideCanvas').getContext('2d');
+      drawCtx = document.getElementById('drawCanvas').getContext('2d');
+      ensureStrokeCache();
+      drawGuide();
+      rebuildStrokeCache();
+      renderDisplayCanvas();
+    }
+
+    function gridMetrics() {
+      const cols = 8, rows = 3;
+      const padX = 24, padY = 18, gapX = 8, gapY = 16;
+      const cell = Math.max(36, Math.min((cssW - padX * 2 - gapX * (cols - 1)) / cols, (cssH - padY * 2 - gapY * (rows - 1)) / rows));
+      const startX = (cssW - (cell * cols + gapX * (cols - 1))) / 2;
+      const startY = (cssH - (cell * rows + gapY * (rows - 1))) / 2;
+      return { cols, rows, cell, gapX, gapY, startX, startY };
+    }
+
+    function drawGuide(targetCtx = guideCtx) {
+      if (!targetCtx) return;
+      if (targetCtx === guideCtx) targetCtx.clearRect(0, 0, cssW, cssH);
+      if (state.practice.onlyMine) return;
+      const p = state.practice, m = gridMetrics(), f = FONT_BY_ID[p.font] || FONTS[1];
+      const chars = p.pages[p.page] || [];
+      for (let r = 0; r < m.rows; r++) {
+        const y = m.startY + r * (m.cell + m.gapY);
+        for (let c = 0; c < m.cols; c++) {
+          const x = m.startX + c * (m.cell + m.gapX);
+          if (r < 2) {
+            targetCtx.strokeStyle = 'rgba(74,107,98,0.28)'; targetCtx.lineWidth = 1;
+            targetCtx.strokeRect(x, y, m.cell, m.cell);
+            targetCtx.setLineDash([3, 3]); targetCtx.strokeStyle = 'rgba(74,107,98,0.16)';
+            targetCtx.beginPath();
+            targetCtx.moveTo(x + m.cell / 2, y); targetCtx.lineTo(x + m.cell / 2, y + m.cell);
+            targetCtx.moveTo(x, y + m.cell / 2); targetCtx.lineTo(x + m.cell, y + m.cell / 2);
+            targetCtx.stroke(); targetCtx.setLineDash([]);
+          } else {
+            targetCtx.strokeStyle = 'rgba(74,107,98,0.35)'; targetCtx.lineWidth = 1.2;
+            targetCtx.beginPath(); targetCtx.moveTo(x, y + m.cell * 0.88); targetCtx.lineTo(x + m.cell, y + m.cell * 0.88); targetCtx.stroke();
+          }
+          const ch = chars[c];
+          if (r === 0 && ch && ch !== ' ' && p.opacity > 0) {
+            targetCtx.fillStyle = `rgba(38,37,35,${p.opacity})`;
+            targetCtx.font = `${Math.round(m.cell * f.scale)}px ${f.family}`;
+            targetCtx.textAlign = 'center'; targetCtx.textBaseline = 'middle';
+            targetCtx.fillText(ch, x + m.cell / 2, y + m.cell / 2 + 2);
+          }
+        }
+      }
+    }
+
+    function drawSegment(ctx, tool, a, b, prevMid) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (tool === 'eraser') {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 24;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      const base = tool === 'pencil' ? 2.8 : 3.6;
+      const pressure = tool === 'fountain' ? (0.55 + (b.p || 0.5) * 0.95) : 1;
+      ctx.strokeStyle = '#262523';
+      ctx.globalAlpha = tool === 'pencil' ? 0.78 : 0.96;
+      ctx.lineWidth = base * pressure;
+      ctx.beginPath();
+      if (prevMid) {
+        ctx.moveTo(prevMid.x, prevMid.y);
+        ctx.quadraticCurveTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      } else {
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function strokeOne(ctx, st) {
+      const pts = st.pts || [];
+      if (!pts.length) return;
+      if (pts.length === 1) {
+        const pt = pts[0];
+        ctx.save();
+        if (st.tool === 'eraser') {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.fillStyle = '#000';
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 12, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = '#262523';
+          ctx.globalAlpha = st.tool === 'pencil' ? 0.78 : 0.96;
+          const r = (st.tool === 'pencil' ? 1.4 : 1.8) * (st.tool === 'fountain' ? (0.55 + (pt.p || 0.5) * 0.95) : 1);
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        return;
+      }
+      let prevMid = null;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        drawSegment(ctx, st.tool, a, b, prevMid);
+        prevMid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      }
+    }
+
+    function rebuildStrokeCache() {
+      ensureStrokeCache();
+      strokeCacheCtx.clearRect(0, 0, cssW, cssH);
+      (state.practice.strokes[state.practice.page] || []).forEach(st => strokeOne(strokeCacheCtx, st));
+    }
+
+    function renderDisplayCanvas() {
+      if (!drawCtx) return;
+      drawCtx.clearRect(0, 0, cssW, cssH);
+      if (strokeCacheCanvas) {
+        drawCtx.drawImage(strokeCacheCanvas, 0, 0, cssW, cssH);
+      }
+      if (curStroke) strokeOne(drawCtx, curStroke);
+    }
+
+    function isAllowedPointer(e) {
+      if (e.pointerType === 'pen') return true;
+      if (state.allowMouse && e.pointerType === 'mouse') return true;
+      return false;
+    }
+
+    function bindCanvas() {
+      const cv = document.getElementById('drawCanvas');
+      const pt = e => {
+        const r = cv.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top, p: e.pressure > 0 ? e.pressure : 0.5 };
+      };
+
+      cv.addEventListener('pointerdown', e => {
+        if (!isAllowedPointer(e)) {
+          state.practice.rejectedTouches += 1;
+          updatePalmBadge(`손바닥 차단 (${state.practice.rejectedTouches})`);
+          return;
+        }
+        if (activeId !== null) return;
+        if (e.cancelable) e.preventDefault();
+        initAudio();
+        drawing = true;
+        activeId = e.pointerId;
+        try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+        const p0 = pt(e);
+        curStroke = { tool: state.practice.tool, pts: [p0] };
+        updatePalmBadge(e.pointerType === 'pen' ? 'Apple Pencil 필기 중' : '마우스 필기 중');
+        renderDisplayCanvas();
+      }, { passive: false });
+
+      cv.addEventListener('pointermove', e => {
+        if (!drawing || e.pointerId !== activeId || !curStroke) return;
+        if (!isAllowedPointer(e)) return;
+        if (e.cancelable) e.preventDefault();
+        const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+        for (const ev of list) {
+          curStroke.pts.push(pt(ev));
+        }
+        pulseScratch(0.11);
+        renderDisplayCanvas();
+      }, { passive: false });
+
+      const end = e => {
+        if (e.pointerType === 'touch' && drawing && activeId !== null) {
+          // 펜으로 그리는 중 손바닥이 떨어지며 발생하는 touch 이벤트는 무시
+          return;
+        }
+        if (!drawing || e.pointerId !== activeId) return;
+        if (e.cancelable) e.preventDefault();
+        try { if (cv.hasPointerCapture?.(e.pointerId)) cv.releasePointerCapture(e.pointerId); } catch (err) {}
+        drawing = false;
+        activeId = null;
+        if (curStroke) {
+          const pg = state.practice.page;
+          if (!state.practice.strokes[pg]) state.practice.strokes[pg] = [];
+          state.practice.strokes[pg].push(curStroke);
+          strokeOne(strokeCacheCtx, curStroke);
+          curStroke = null;
+        }
+        muteAudio();
+        updatePalmBadge();
+        renderDisplayCanvas();
+      };
+
+      cv.addEventListener('pointerup', end, { passive: false });
+      cv.addEventListener('pointercancel', end, { passive: false });
+    }
+
+    function completePractice() {
+      const p = state.practice;
+      p.paused = true;
+      muteAudio();
+      const out = document.createElement('canvas');
+      out.width = 800; out.height = 500;
+      const c = out.getContext('2d');
+      c.fillStyle = '#FAF8F5'; c.fillRect(0, 0, 800, 500);
+      c.strokeStyle = '#DFD6C7'; c.lineWidth = 2; c.strokeRect(20, 20, 760, 460);
+      c.fillStyle = '#4A6B62'; c.font = 'bold 15px sans-serif'; c.fillText(`${p.title} · ${FONT_BY_ID[p.font]?.name || ''}`, 42, 48);
+
+      const layer = document.createElement('canvas');
+      layer.width = Math.max(1, Math.round(cssW));
+      layer.height = Math.max(1, Math.round(cssH));
+      const lCtx = layer.getContext('2d');
+      (p.strokes[p.page] || []).forEach(st => strokeOne(lCtx, st));
+      const sc = Math.min(716 / Math.max(1, cssW), 370 / Math.max(1, cssH));
+      c.drawImage(layer, 42, 68, cssW * sc, cssH * sc);
+
+      c.strokeStyle = '#C84B31'; c.lineWidth = 2; c.strokeRect(696, 405, 44, 44);
+      c.fillStyle = '#C84B31'; c.font = 'bold 15px "Gowun Batang", serif'; c.textAlign = 'center'; c.fillText('손끝', 718, 432);
+
+      const png = out.toDataURL('image/png');
+      p.lastPng = png;
+      const today = dateKey(0);
+      if (!state.logs[today]) state.logs[today] = { sec: 0, cnt: 0, items: [] };
+      state.logs[today].cnt++;
+      state.logs[today].items.unshift(p.title);
+
+      if (p.type === 'quote' && !state.completedQuotes.includes(p.sourceId)) state.completedQuotes.push(p.sourceId);
+      if (p.type === 'baseline') {
+        state.baseline = { id: 'base', title: '기준 글씨', date: today, img: png };
+      } else {
+        state.records.unshift({ id: 'r' + Date.now(), title: p.title, date: today, img: png });
+        state.records = state.records.slice(0, 10);
+      }
+      state.selectedDay = today;
+      safeSave(); refreshStats();
+
+      document.getElementById('completeTitle').textContent = p.type === 'baseline' ? '기준 글씨 저장 완료' : '필사 완료 · 낙관 저장';
+      document.getElementById('completePreview').src = png;
+      document.getElementById('completeModal').classList.remove('hidden');
+    }
+
+    function closeCompleteModal() { document.getElementById('completeModal').classList.add('hidden'); state.practice.paused = false; }
+    function downloadCompletePng() {
+      const a = document.createElement('a');
+      a.download = `손끝_${dateKey(0)}.png`;
+      a.href = state.practice.lastPng;
+      a.click();
+    }
+    function goManageAfterComplete() { closeCompleteModal(); exitPractice(); switchNav('manage'); }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      safeLoad();
+      bindCanvas();
+      document.getElementById('leftHandBadge').textContent = state.leftHand ? 'ON' : 'OFF';
+      refreshStats(); renderHero(); renderHomeNotes();
+      window.addEventListener('resize', () => {
+        if (!document.getElementById('practiceView').classList.contains('hidden')) resizeCanvases();
+      });
+    });
+  </script>
+</body>
+</html>
